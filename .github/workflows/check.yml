@@ -1,0 +1,23 @@
+name: Test ChatQuads
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test URL recognition and board operations
+        run: node --test tests/core.test.cjs
+      - name: Prepare Chromium outside the extension folder
+        run: |
+          npm install --prefix "$RUNNER_TEMP/cq" --ignore-scripts --no-audit --no-fund --no-save playwright@1.58.2
+          "$RUNNER_TEMP/cq/node_modules/.bin/playwright" install chromium
+      - name: Test the unpacked extension on local fixtures
+        run: NODE_PATH="$RUNNER_TEMP/cq/node_modules" node tests/browser.cjs
