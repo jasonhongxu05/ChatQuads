@@ -2,6 +2,10 @@
 
 日常使用只需装好扩展。要修改功能，用 Codex 或 Claude Code 选一个就够了。
 
+## 只想用新版
+
+从 GitHub 下载 ZIP 安装的版本可以[原地更新](../README.md)。先导出备份，把新文件复制到原来的扩展文件夹里，再重新加载扩展并刷新网页。不用重新安装或学习 Git。
+
 ## 第一次把项目放到电脑
 
 1. 打开 [GitHub Desktop](https://desktop.github.com/) 登录自己的 GitHub。点 **File → Clone repository**，选择自己的 ChatQuads 仓库和一个固定目录。没有写权限的贡献者先在 GitHub 点 **Fork**，再克隆自己的副本。
@@ -20,7 +24,7 @@
 
 在 `chrome://extensions` 找到测试版，点卡片上的刷新按钮，再刷新 AI 网页。改了保存逻辑或侧栏识别时，单开演示文件无法验证这部分功能。
 
-满意后，在 GitHub Desktop 检查 **Changes**，别勾选个人备份、聊天截图或临时文件。填写改动摘要，点 **Commit to 当前分支 → Publish branch**，到 GitHub 建立 Pull Request，确认测试和变更范围后合并到 `main`。项目的下载链接会跟随主分支。发布正式版前同步更新 `manifest.json` 的版本号，并在 **Releases → Draft a new release** 为通过测试的版本打标签，例如 `v0.1.1`。
+满意后，在 GitHub Desktop 检查 **Changes**，别勾选个人备份、聊天截图或临时文件。填写改动摘要，点 **Commit to 当前分支 → Publish branch**，到 GitHub 建立 Pull Request，确认测试和变更范围后合并到 `main`。项目的下载链接会跟随主分支。发布正式版前同步更新 `manifest.json` 的版本号，并在 **Releases → Draft a new release** 为通过测试的版本打标签，例如 `v0.2.0`。
 
 使用 GitHub ZIP 安装的人需要自行更新。保持原安装文件夹路径，更新文件后点扩展卡片的刷新按钮。以后若想让普通用户点一次就安装和自动更新，再准备 [Chrome Web Store 发布](https://developer.chrome.com/docs/webstore/publish)。
 

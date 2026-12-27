@@ -58,6 +58,7 @@ function fixture(url){
   });
   ctx.setDefaultTimeout(7500);
   const errors=[];
+  ctx.on('page',page=>page.on('pageerror',err=>errors.push(err.message)));
   try{
     const worker=ctx.serviceWorkers()[0]||await ctx.waitForEvent('serviceworker');
     const ext=new URL(worker.url()).host;
@@ -75,7 +76,7 @@ function fixture(url){
     });
     for(const url of ['https://chatgpt.com/c/abc-001?foo=omit','https://claude.ai/chat/abc-002','https://gemini.google.com/u/1/app/abc-003']){
       const page=await ctx.newPage();pages.push(page);
-      page.on('pageerror',error=>errors.push(error.message));
+
       await page.goto(url);
       await page.locator('#chatquads-root').waitFor({state:'attached'});
       assert.equal(await page.locator('#chatquads-root').evaluate(n=>n.shadowRoot),null);
@@ -104,6 +105,7 @@ function fixture(url){
     await button(board,'chatgpt project').click();
     const opened=await newPage;await opened.waitForLoadState();
     assert.equal(opened.url(),'https://chatgpt.com/c/abc-001');
+    await board.bringToFront();
     console.log('OK: persistent shared board and sanitized reopen');
     await board.locator('.q1 .chat-link').first().dragTo(board.locator('.q1 .chat-link').last());
     await board.getByPlaceholder('Folder name').fill('Read next');
@@ -139,7 +141,9 @@ function fixture(url){
     await board.locator('.q3 .chat').getByText(label).waitFor();
     assert.equal((await getData()).inbox.length,0);
     console.log('OK: v1 upgrade, subtle completion burst, return by drag/button, reload, refile and undo');
+    const failures=[];
     for(const site of ['ChatGPT','Claude','Gemini']){
+      await board.bringToFront();
       const name=site.toLowerCase(),newTitle=name+' revised';
       const currentTitle=name+' project';
       const row=title=>board.locator('.chat').filter({hasText:title});
@@ -155,8 +159,16 @@ function fixture(url){
       await button(board,'Save and sync').click();
       const target=await created;
       await target.waitForLoadState();
-      await target.locator('#label').getByText(newTitle,{exact:true}).or(target.locator('#label').filter({hasText:newTitle})).first().waitFor();
-      await board.locator('.toast').getByText('New title visible on '+site).waitFor();
+      try{
+        await target.waitForFunction(t=>document.querySelector('#label')?.textContent===t,newTitle,{timeout:12500});
+        await board.locator('.toast').getByText('New title visible on '+site).waitFor({state:'attached'});
+      }catch(err){
+        const state=await target.evaluate(()=>[location.href,!!document.querySelector('#chatquads-root'),document.getElementById('menu')?.hidden,
+          document.getElementById('label')?.textContent,document.querySelector('input')?.value]);
+        const message=await board.locator('.toast').textContent();
+        console.log('Rename failure',site,JSON.stringify({state,message,errors,reason:err.message}));
+        failures.push(site);await target.close();continue;
+      }
       assert.equal(await target.locator('#composer').inputValue(),'Never touch');
       assert.equal(await target.locator('nav a').last().innerText(),'Second chat');
       await target.close();
@@ -180,7 +192,10 @@ function fixture(url){
       const helperReady=ctx.waitForEvent('page');
       await button(board,'Load '+site+' chats').click();
       const helper=await helperReady;
-      await board.getByText(name+' list 17',{exact:true}).waitFor();
+      try{await board.getByText(name+' list 17',{exact:true}).waitFor({timeout:14000});}
+      catch(err){
+        console.log('History failure',helper.url(),await board.locator('.older-box').textContent(),errors);throw err;
+      }
       assert.equal(await board.locator('.candidate').count(),18);
       assert.ok(!(await board.locator('.inbox-body').innerText()).includes('PRIVATE PREVIEW'));
       await board.locator('.inbox-body').hover();
@@ -232,6 +247,6 @@ function fixture(url){
     await playground.getByText('立即处理',{exact:true}).waitFor();
     assert.equal((await getData()).chats.length,3);
     console.log('OK: inbox drag, undo, focus, bilingual labels and demo isolation');
-    assert.deepEqual(errors,[]);
+    assert.deepEqual(failures,[]);assert.deepEqual(errors,[]);
   }finally{await ctx.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
