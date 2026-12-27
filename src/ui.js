@@ -113,6 +113,8 @@
           resetSession();status(result);return;
         }
         surface.showModal();
+        const row=[...panel.querySelectorAll('.chat')].find(n=>n.chatKey===c.key);
+        (row?.querySelector('.chat-link')||search).focus({preventScroll:true});
       }
       if(result==='observed'){
         live.items=live.items.map(item=>item.key===c.key?{...item,title:c.title}:item);
@@ -178,6 +180,9 @@
       try{
         const s=await env.read();
         if(busy){dirty=true;return;}
+        // The storage event for our own edit can precede the worker response.
+        // Replacing the same rows twice would drop focus after a site rename.
+        if(!rescan&&loaded&&s.rev<=data.rev)return;
         if(rescan){
           const scan=env.scan();
           live={current:scan.current,items:mergeLive(live.items,scan.items)};
@@ -204,9 +209,9 @@
       surface.addEventListener('close',e=>{if(e.target===surface&&!suspended&&!surface.open)resetSession();});
     }else refresh();
     env.watch?.(rev=>{
-      latest=rev;
-      if((embedded && !surface.open)||data.rev>=rev)return;
-      if(busy)dirty=true;else refresh(false);
+      latest=Math.max(latest,rev);
+      if((embedded && !surface.open)||data.rev>=rev||busy)return;
+      refresh(false);
     });
     for(const name of ['keydown','keypress','keyup','input','paste','copy','cut','pointerdown','dragstart','drop','click'])
       surface.addEventListener(name,e=>e.stopPropagation());
@@ -385,7 +390,7 @@
       save({type:'inbox',key:c.key},t('已移回待整理','Moved to inbox'));
     }
     function chatRow(c){
-      const row=el('div','chat');
+      const row=el('div','chat');row.chatKey=c.key;
       const text=el('div','copy',el('span','truncate',c.title),c.note&&el('span','truncate note',c.note));
       const link=btn('chat-link',c.title,()=>launch(c),provider(c.site),text);
       link.title=c.site+' · '+c.title+(c.note?' — '+c.note:'');
