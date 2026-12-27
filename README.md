@@ -4,7 +4,7 @@ Turn conversations from **ChatGPT, Claude and Gemini** into a single priority bo
 
 把散在三个 AI 网页里的对话按轻重缓急排好，点标题就能回到原对话。所有分类留在本机，无需 API Key。
 
-**[Download ZIP · 下载源码及扩展](https://github.com/jasonhongxu05/ChatQuads/archive/refs/heads/main.zip)**  ·  [MIT License](LICENSE)
+**[Download ZIP · 下载源码及扩展](https://github.com/jasonhongxu05/ChatQuads/archive/refs/heads/main.zip)**  ·  [零基础维护指南](docs/maintain-zh.md)  ·  [测试记录](https://github.com/jasonhongxu05/ChatQuads/actions/workflows/check.yml)  ·  [MIT License](LICENSE)
 
 ## 安装和使用
 
@@ -30,6 +30,10 @@ Turn conversations from **ChatGPT, Claude and Gemini** into a single priority bo
 - The inbox sees the current chat and links already rendered in supported sidebars. Open an older chat or paste its address if a site changes its layout. Original accounts and access are still required. Native AI apps are outside this extension.
 - One browser profile shares the board across accounts. Use separate profiles for separate people. Export a JSON backup in Settings before moving the folder, switching computers or uninstalling. The backup is plain text and contains private chat links. Import merges matching folders and keeps local edits.
 - 同一浏览器个人资料下的不同账号共用看板。共用电脑请分开使用浏览器个人资料。移动安装目录、换电脑或卸载前先在设置导出备份。备份含标题、私有网址和备注，请勿公开上传。原聊天被删除后，已保存的链接会失效。
+
+## 设计取舍
+
+[AI Chat Folders](https://github.com/huangzf128/AIChatFolders) 已能跨平台整理聊天。[dsh-4quadrant-todo](https://github.com/ShenpingDD/dsh-4quadrant-todo) 把四象限待办放进 DeepSeek Harness。ChatQuads 把对话本身当作卡片，先决定处理顺序，再按主题分组。每条对话只出现一次，拖走整组即可调整优先级。
 
 ## Development
 

@@ -83,6 +83,18 @@ const waitFor=async(fn,label)=>{
     await playground.locator('.q3').getByText('Draft a client proposal').waitFor();
     await button(playground,'Undo').click();
     await playground.locator('.current').waitFor();
+    for(const q of [1,2,3,4]){
+      await playground.locator('.current .in-title').dragTo(playground.locator('.q'+q+' .quad-head'));
+      await playground.locator('.q'+q).getByText('Draft a client proposal').waitFor();
+      await button(playground,'Undo').click();
+      await playground.locator('.current').waitFor();
+    }
+    await button(playground,'Select all').click();
+    await playground.locator('.q4 .assign').click();
+    await waitFor(async()=>await playground.locator('.q4 .chat').count()===9,'bulk filing');
+    await button(playground,'Undo').click();
+    await playground.locator('.current').waitFor();
+    console.log('OK: repeated drops into all four quadrants, bulk assignment and undo');
     await playground.locator('.q2 .q-tools button').last().click();
     assert.equal(await playground.locator('.quad').count(),1);
     await button(playground,'All quadrants').click();
