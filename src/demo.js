@@ -21,6 +21,15 @@
   const items=[sample(12,'准备明天的客户提案','Draft a client proposal'),sample(13,'梳理面试问题','Prepare interview questions'),
     sample(14,'找适合初学者的食谱','Beginner-friendly recipes'),sample(15,'规划下一季内容','Plan next season’s content'),
     sample(16,'整理会议笔记','Organize meeting notes'),sample(17,'了解新相机的参数','Compare camera specs')];
-  CQMount({mode:'demo',read:async()=>board,scan:()=>({items,current:items[0].key}),
+  const earlier=[
+    ['春季播种日历','Spring planting calendar'],['旧照片整理方案','Organize photo archives'],
+    ['编写读书会邀请','Book club invitation'],['练习素描的顺序','Learning to sketch'],
+    ['茶叶冲泡时间','Tea steeping times'],['观星地点清单','Stargazing locations'],
+    ['木工入门课程','Woodworking for beginners'],['自行车保养清单','Bike maintenance']
+  ].map(([zh,en],i)=>sample(i+18,zh,en));
+  CQMount({mode:'demo',more:async known=>{
+      const batch=earlier.filter(x=>!known.includes(x.key)).slice(0,4);
+      return {items:batch,status:batch.length?'ready':'limit'};
+    },read:async()=>board,scan:()=>({items,current:items[0].key}),
     write:async(rev,action)=>{board=CQCore.apply(board,rev,action);return board;}});
 })();

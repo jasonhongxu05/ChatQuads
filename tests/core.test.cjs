@@ -84,3 +84,57 @@ test('repeatable mix of 300 moves and restores keeps ownership intact',()=>{
     a.ok(b.chats.length<=3);
   }
 });
+
+test('migrate a version 1 board without changing notes, IDs, done state or preferences',()=>{
+  const b=init(),done=edit(b,{type:'done',key:b.chats[0].key,value:true});
+  const legacy={...done,v:1,lang:'zh',theme:'dark'};delete legacy.inbox;
+  const upgraded=M.sanitize(JSON.parse(JSON.stringify(legacy)));
+  a.deepEqual(upgraded,{...legacy,v:2,inbox:[]});
+  a.deepEqual(edit(legacy,{type:'inbox',key:done.chats[0].key}).inbox[0].note,first.note);
+  a.equal(M.sanitize(legacy).rev,legacy.rev);
+  a.throws(()=>M.sanitize({...legacy,v:3}),/invalid/);
+});
+test('return to inbox once across sites, keep edits, support undo and re-file without copies',()=>{
+  const b=init(),id=b.chats[0].key;
+  const done=edit(b,{type:'done',key:id,value:true});
+  const back=edit(done,{type:'inbox',key:id});
+  const live=[M.candidate('https://chatgpt.com/g/g-1/c/demo-plan','Old site name'),M.candidate(second.url,'Already filed')];
+  a.deepEqual(M.available(done,live),[]);
+  a.deepEqual(M.available(back,[]),back.inbox);
+  a.deepEqual(M.available(back,[...live,...live]),back.inbox);
+  a.equal(back.inbox[0].title,first.title);
+  a.equal(back.inbox[0].note,first.note);
+  a.throws(()=>edit(back,{type:'inbox',key:id}),/stale/);
+  a.deepEqual(edit(back,{type:'undo',board:done}).chats,done.chats);
+  const filed=add(back,3,[back.inbox[0],back.inbox[0]]);
+  a.equal(filed.chats.length,2);a.equal(filed.chats[0].q,3);a.equal(filed.chats[0].done,false);
+  a.equal(filed.chats[0].note,first.note);a.deepEqual(M.available(filed,live),[]);
+  a.equal(edit(back,{type:'remove',key:id}).inbox.length,0);
+});
+test('backup import gives each ID exactly one location, preferring local data',()=>{
+  const b=init(), back=edit(b,{type:'inbox',key:b.chats[0].key});
+  a.deepEqual(edit(b,{type:'merge',board:back}).inbox,[]);
+  a.deepEqual(edit(back,{type:'merge',board:b}).chats,back.chats);
+  a.deepEqual(edit(M.initial(),{type:'merge',board:back}).inbox,back.inbox);
+  a.throws(()=>M.sanitize({...b,inbox:back.inbox}),/invalid/);
+});
+test('Claude history captures titles alone and accepts only own-site chat destinations',()=>{
+  const doc={title:'History',querySelectorAll:()=>[second.url,first.url].map(href=>({
+    href,innerText:'Meeting plan\nPRIVATE PREVIEW\nYesterday',closest:q=>q==='main'
+  }))};
+  a.equal(M.historyPage('https://claude.ai/chats?sort=desc'),true);
+  a.equal(M.historyPage('https://example.com/chats'),false);
+  a.deepEqual(M.scan(doc,'https://claude.ai/chats').items,[M.candidate(second.url,'Meeting plan')]);
+});
+test('100 repeated drags across inbox, folder and quadrants always yield a single copy',()=>{
+  let state=init();const id=state.chats[0].key,live=M.candidate(first.url,first.title);
+  for(let i=0;i<100;i++){
+    state=edit(state,{type:'inbox',key:id});
+    a.equal(M.available(state,[live,live]).length,1);
+    state=add(state,i%4+1,state.inbox,{folder:i%4?'':state.folders[0].id});
+    a.equal(state.chats.filter(x=>x.key===id).length,1);
+    a.equal(M.available(state,[live]).length,0);
+    a.equal(state.chats[0].note,first.note);
+  }
+});
+
