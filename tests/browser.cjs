@@ -54,7 +54,7 @@ function fixture(url){
 (async()=>{
   const ctx=await chromium.launchPersistentContext('',{
     headless:true,channel:'chromium',locale:'en-US',viewport:{width:1280,height:900},
-    args:['--disable-extensions-except='+root,'--load-extension='+root]
+    args:['--host-resolver-rules=MAP * ~NOTFOUND','--disable-extensions-except='+root,'--load-extension='+root]
   });
   ctx.setDefaultTimeout(7500);
   const errors=[];
@@ -68,6 +68,23 @@ function fixture(url){
     await worker.evaluate(()=>chrome.storage.local.set({cqBoard:{
       v:1,rev:42,lang:'en',theme:'dark',chats:[],folders:[{name:'Before upgrade',id:'old',q:4}]
     }}));
+    // chrome.tabs.create can navigate before Playwright attaches its routing
+    // handler. In the test worker only, hold the new tab blank until attached.
+    // Verify the requested URL, then navigate the very same tab via our fixture.
+    await worker.evaluate(()=>{
+      const create=chrome.tabs.create.bind(chrome.tabs);
+      globalThis.destinations=[];
+      chrome.tabs.create=async options=>{
+        destinations.push({url:options.url,active:options.active});
+        return create({...options,url:'about:blank'});
+      };
+    });
+    async function serve(page,url,active){
+      const request=await worker.evaluate(()=>destinations.shift());
+      assert.deepEqual(request,{url,active});
+      await page.goto(url);
+      await page.locator('#chatquads-root').waitFor({state:'attached'});
+    }
     const pages=[];
     await ctx.route(/^https?:/,async route=>{
       if(!route.request().isNavigationRequest())return route.abort();
@@ -158,12 +175,13 @@ function fixture(url){
       const created=ctx.waitForEvent('page');
       await button(board,'Save and sync').click();
       const target=await created;
-      await target.waitForLoadState();
+      const url=(await getData()).chats.find(c=>c.site===site).url;
+      await serve(target,url,true);
       try{
         await target.waitForFunction(t=>document.querySelector('#label')?.textContent===t,newTitle,{timeout:12500});
         await board.locator('.toast').getByText('New title visible on '+site).waitFor({state:'attached'});
       }catch(err){
-        const state=await target.evaluate(()=>[location.href,!!document.querySelector('#chatquads-root'),document.getElementById('menu')?.hidden,
+        const state=await target.evaluate(()=>[location.origin,!!document.querySelector('#chatquads-root'),document.getElementById('menu')?.hidden,
           document.getElementById('label')?.textContent,document.querySelector('input')?.value]);
         const message=await board.locator('.toast').textContent();
         console.log('Rename failure',site,JSON.stringify({state,message,errors,reason:err.message}));
@@ -192,9 +210,10 @@ function fixture(url){
       const helperReady=ctx.waitForEvent('page');
       await button(board,'Load '+site+' chats').click();
       const helper=await helperReady;
+      await serve(helper,['https://chatgpt.com/','https://claude.ai/chats','https://gemini.google.com/app'][index],false);
       try{await board.getByText(name+' list 17',{exact:true}).waitFor({timeout:14000});}
       catch(err){
-        console.log('History failure',helper.url(),await board.locator('.older-box').textContent(),errors);throw err;
+        console.log('History failure',site,await board.locator('.older-box').textContent(),errors);throw err;
       }
       assert.equal(await board.locator('.candidate').count(),18);
       assert.ok(!(await board.locator('.inbox-body').innerText()).includes('PRIVATE PREVIEW'));
@@ -247,6 +266,22 @@ function fixture(url){
     await playground.getByText('立即处理',{exact:true}).waitFor();
     assert.equal((await getData()).chats.length,3);
     console.log('OK: inbox drag, undo, focus, bilingual labels and demo isolation');
+    const embedded=await ctx.newPage();
+    await embedded.goto('https://chatgpt.com/c/inline');
+    await embedded.locator('#chatquads-root').waitFor({state:'attached'});
+    await embedded.mouse.click(1250,408);
+    await embedded.waitForFunction(()=>document.activeElement?.id==='chatquads-root');
+    await embedded.mouse.click(155,220);
+    await embedded.keyboard.press('Control+a');
+    await embedded.keyboard.insertText('Inline example');
+    await embedded.keyboard.press('Tab');
+    await embedded.keyboard.press('Space');
+    await embedded.keyboard.press('Enter');
+    await embedded.waitForFunction(()=>document.querySelector('#label')?.textContent==='Inline example');
+    await embedded.waitForFunction(()=>document.activeElement?.id==='chatquads-root');
+    assert.equal((await getData()).chats[0].title,'Inline example');
+    assert.equal(await embedded.locator('#composer').inputValue(),'Never touch');
+    console.log('OK: overlay suspends for same-tab rename, verifies displayed title, reopens');
     assert.deepEqual(failures,[]);assert.deepEqual(errors,[]);
   }finally{await ctx.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
